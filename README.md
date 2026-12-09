@@ -61,3 +61,11 @@ npm run package
 ## Лицензия
 
 Исходный код этого проекта распространяется по лицензии [MIT](./LICENSE). Сторонние зависимости и веса моделей могут распространяться по собственным лицензиям и условиям.
+
+## GitHub Packages
+
+Для разработчиков проект публикуется в GitHub Packages как приватный npm-пакет @aereziy/python-course-app. Пакет содержит исходный код и production-сборку; перед публикацией сборка создаётся автоматически. Для доступа установи файл .npmrc со строкой @aereziy:registry=https://npm.pkg.github.com и настрой npm на GitHub Packages с токеном read:packages.
+
+    npm install @aereziy/python-course-app
+
+Для обычной установки приложения скачай Windows-установщик со страницы Releases: https://github.com/AEREZIY/python-course-app/releases

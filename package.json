@@ -1,5 +1,5 @@
 {
-  "name": "python-course-app",
+  "name": "@aereziy/python-course-app",
   "version": "1.0.0",
   "description": "Настольный интерактивный курс Python с ИИ-ментором",
   "license": "MIT",
@@ -14,7 +14,8 @@
     "build:electron": "tsc -p tsconfig.main.json && tsc -p tsconfig.preload.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "npm run typecheck && vite build && npm run build:electron",
-    "package": "npm run build && electron-builder"
+    "package": "npm run build && electron-builder",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -72,5 +73,40 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "author": "AEREZIY",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AEREZIY/python-course-app.git"
+  },
+  "homepage": "https://github.com/AEREZIY/python-course-app#readme",
+  "bugs": {
+    "url": "https://github.com/AEREZIY/python-course-app/issues"
+  },
+  "keywords": [
+    "python",
+    "education",
+    "electron",
+    "desktop-app",
+    "course",
+    "pyodide",
+    "monaco-editor",
+    "qwen"
+  ],
+  "contributors": [
+    "AEREZIY"
+  ],
+  "files": [
+    "dist/**/*",
+    "src/**/*",
+    "build/icon.icns",
+    "build/icon.ico",
+    "build/icon.png",
+    "index.html",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   }
 }
