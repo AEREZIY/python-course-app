@@ -4,6 +4,7 @@ import { promisify } from 'util'
 import { access, mkdir, readFile, rename, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { app, ipcMain, safeStorage, shell, type WebContents } from 'electron'
+import { assertTrustedSender } from './security'
 
 type AIProvider = 'none' | 'openai' | 'ollama'
 type AISettings = {
@@ -134,12 +135,22 @@ async function validateOpenAIKey(key: string) {
   throw new Error(body?.error?.message || `OpenAI вернул ошибку ${response.status}.`)
 }
 
-async function configureOpenAI(rawKey: unknown) {
-  const key = typeof rawKey === 'string' ? rawKey.trim() : ''
-  if (!key || key.length > 512 || /\s/.test(key)) throw new Error('Вставь действительный API-ключ OpenAI.')
+async function ensureSecureStorageAvailable() {
   if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error('Защищённое хранилище недоступно. Ключ не был сохранён.')
   }
+  if (process.platform === 'linux') {
+    const backend = safeStorage.getSelectedStorageBackend()
+    if (backend === 'basic_text' || backend === 'unknown') {
+      throw new Error('В Linux не найден системный менеджер секретов. Настрой GNOME Keyring или KWallet и повтори попытку; API-ключ не был сохранён.')
+    }
+  }
+}
+
+async function configureOpenAI(rawKey: unknown) {
+  const key = typeof rawKey === 'string' ? rawKey.trim() : ''
+  if (!key || key.length > 512 || /\s/.test(key)) throw new Error('Вставь действительный API-ключ OpenAI.')
+  await ensureSecureStorageAvailable()
 
   await validateOpenAIKey(key)
   const encryptedOpenAIKey = (await safeStorage.encryptStringAsync(key)).toString('base64')
@@ -328,8 +339,13 @@ async function skipSetup() {
 
 async function getOpenAIKey(settings: AISettings) {
   if (!settings.encryptedOpenAIKey) throw new Error('API-ключ OpenAI не настроен. Открой настройки ИИ и добавь ключ.')
-  if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error('Системное защищённое хранилище сейчас недоступно.')
-  return safeStorage.decryptStringAsync(Buffer.from(settings.encryptedOpenAIKey, 'base64'))
+  await ensureSecureStorageAvailable()
+  const decrypted = await safeStorage.decryptStringAsync(Buffer.from(settings.encryptedOpenAIKey, 'base64'))
+  if (decrypted.shouldReEncrypt) {
+    const encrypted = await safeStorage.encryptStringAsync(decrypted.result)
+    await writeSettings({ ...settings, encryptedOpenAIKey: encrypted.toString('base64') })
+  }
+  return decrypted.result
 }
 
 function makeUserPrompt(request: CheckRequest) {
@@ -467,10 +483,10 @@ async function openAllowedExternal(urlValue: unknown) {
 }
 
 export function registerAIHandlers() {
-  ipcMain.handle('ai:get-settings', getAISettings)
-  ipcMain.handle('ai:configure-openai', (_event, key: unknown) => configureOpenAI(key))
-  ipcMain.handle('ai:setup-local', (event, model: unknown) => setupLocalModel(event, model))
-  ipcMain.handle('ai:skip-setup', skipSetup)
-  ipcMain.handle('ai:check-solution', (_event, request: unknown) => checkSolution(request))
-  ipcMain.handle('ai:open-external', (_event, url: unknown) => openAllowedExternal(url))
+  ipcMain.handle('ai:get-settings', (event) => { assertTrustedSender(event); return getAISettings() })
+  ipcMain.handle('ai:configure-openai', (event, key: unknown) => { assertTrustedSender(event); return configureOpenAI(key) })
+  ipcMain.handle('ai:setup-local', (event, model: unknown) => { assertTrustedSender(event); return setupLocalModel(event, model) })
+  ipcMain.handle('ai:skip-setup', (event) => { assertTrustedSender(event); return skipSetup() })
+  ipcMain.handle('ai:check-solution', (event, request: unknown) => { assertTrustedSender(event); return checkSolution(request) })
+  ipcMain.handle('ai:open-external', (event, url: unknown) => { assertTrustedSender(event); return openAllowedExternal(url) })
 }

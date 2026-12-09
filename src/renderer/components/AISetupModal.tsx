@@ -77,6 +77,8 @@ const AISetupModal = ({ isOpen, isFirstRun, currentSettings, onClose, onConfigur
     setIsBusy(true)
     try {
       const settings = await window.electronAPI.configureOpenAI(apiKey)
+      setApiKey('')
+      setShowKey(false)
       onConfigured(settings)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))

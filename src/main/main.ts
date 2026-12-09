@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { registerAIHandlers } from './ai'
+import { assertTrustedSender, isTrustedRendererUrl } from './security'
 
 type CourseProgress = {
   activeLessonId: number
@@ -69,8 +70,9 @@ function migrateProgress(value: unknown): CourseProgress | null {
 
 function registerIpcHandlers() {
   registerAIHandlers()
-  ipcMain.handle('get-app-version', () => app.getVersion())
-  ipcMain.handle('load-progress', async (): Promise<CourseProgress | null> => {
+  ipcMain.handle('get-app-version', (event) => { assertTrustedSender(event); return app.getVersion() })
+  ipcMain.handle('load-progress', async (event): Promise<CourseProgress | null> => {
+    assertTrustedSender(event)
     try {
       const parsed: unknown = JSON.parse(await fs.readFile(progressPath(), 'utf8'))
       return migrateProgress(parsed)
@@ -78,7 +80,8 @@ function registerIpcHandlers() {
       return null
     }
   })
-  ipcMain.handle('save-progress', async (_event, value: unknown): Promise<boolean> => {
+  ipcMain.handle('save-progress', async (event, value: unknown): Promise<boolean> => {
+    assertTrustedSender(event)
     if (!isCourseProgress(value)) return false
     await fs.mkdir(app.getPath('userData'), { recursive: true })
     await fs.writeFile(progressPath(), JSON.stringify(value, null, 2), 'utf8')
@@ -101,6 +104,10 @@ function createWindow() {
     }
   })
   mainWindow = window
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!isTrustedRendererUrl(url)) event.preventDefault()
+  })
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL
   if (devServerUrl) void window.loadURL(devServerUrl)
